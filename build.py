@@ -219,6 +219,46 @@ SERIES_SEO_META = {
 
 PERSON_JSON_LD = "{\"@context\":\"https://schema.org\",\"@type\":\"Person\",\"name\":\"서석장\",\"alternateName\":\"Seo Seok-Jang\",\"url\":\"https://www.atruetravel.com/\",\"jobTitle\":\"사진작가\",\"mainEntityOfPage\":\"https://www.atruetravel.com/about.html\"}"
 
+HOME_COVER = 'sea-in-me/sea-in-me-11.jpg'
+EN_LINK = '<a href="#english" lang="en">Read in English</a>'
+
+
+def preview_path(cover, width):
+    return f'assets/previews/{Path(cover).stem}-{width}.jpg'
+
+
+def responsive(cover, first=False):
+    with Image.open(IMG / cover) as photo:
+        w, h = photo.size
+    profile = cover == 'profile-sjseo.jpg'
+    sizes = '80px' if profile else '(max-width:850px) 100vw, 60vw'
+    candidates = []
+    for width in ((200, 400) if profile else (800, 1280)):
+        rel = preview_path(cover, width)
+        if width < w and (ROOT / rel).is_file():
+            candidates.append(f'{rel} {width}w')
+    candidates.append(f'assets/images/{cover} {w}w')
+    priority = 'loading="eager" fetchpriority="high"' if first else 'loading="lazy"'
+    return (f'width="{w}" height="{h}" srcset="{escape(", ".join(candidates))}" '
+            f'sizes="{sizes}" {priority}')
+
+
+def sharing(path, title, description, url):
+    series = next((s for s in SERIES if path == "works/" + s["slug"] + ".html"), None)
+    cover = series['cover'] if series else HOME_COVER
+    rel = preview_path(cover, 1280)
+    if not (ROOT / rel).exists():
+        rel = 'assets/images/' + cover
+    with Image.open(ROOT / rel) as image:
+        w, h = image.size
+    data = {'site_name': 'A True Travel', 'type': 'website', 'locale': 'ko_KR',
+            'title': title, 'description': description or title, 'url': url,
+            'image': 'https://www.atruetravel.com/' + rel, 'image:type': 'image/jpeg',
+            'image:width': str(w), 'image:height': str(h),
+            'image:alt': (series['ko'] if series else '내 안의 바다') + ' — 서석장'}
+    return ''.join(f'<meta property="og:{key}" content="{escape(value)}">' for key, value in data.items())
+
+
 def page(title, body, depth=0, current="", description="", extra_head="", canonical_path=None):
     if canonical_path is None:
         canonical_path = {"서석장 사진 아카이브":"index.html","Works":"works.html","About":"about.html","Exhibitions":"exhibitions.html","Contact":"contact.html"}.get(title,"")
@@ -230,13 +270,15 @@ def page(title, body, depth=0, current="", description="", extra_head="", canoni
     canonical_tag = '<link rel="canonical" href="' + canonical_url + '">' if canonical_path else ""
     schema_tag = '<script type="application/ld+json">' + PERSON_JSON_LD + '</script>' if canonical_path == "index.html" else ""
     naver_tag = '<meta name="naver-site-verification" content="bcafe79e9535a1b90f38738731f5dd5050498dba" />' if canonical_path == "index.html" else ""
+    extra_head = sharing(canonical_path, title, description, canonical_url) + extra_head
     extra_head = canonical_tag + schema_tag + naver_tag + extra_head
     p = "../" * depth
-    style_version = "?v=20261115-home" if canonical_path == "index.html" else ("?v=20261017-logo" if current == "About" else "")
-    return f'''<!doctype html><html lang="ko"><head><meta charset="utf-8">{GA4_HEAD}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{escape(description or title, quote=True)}"><title>{escape(title)} — A True Travel</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500&display=swap" rel="stylesheet"><link rel="stylesheet" href="{p}assets/css/style-v12.css{style_version}"><script src="{p}assets/js/navigation.js?v=20260926-12" defer></script>{extra_head}</head><body{' class="home-page"' if canonical_path == "index.html" else ""}><a class="skip-link" href="#main">본문으로 이동</a>{header(depth,current)}<main id="main">{body}</main><footer class="site-footer"><span>A True Travel</span><span>© 2026 Seo Seok-Jang. All photographs and texts reserved.</span></footer></body></html>'''
+    style_version = "?v=20261215"
+    return f'''<!doctype html><html lang="ko"><head><meta charset="utf-8">{GA4_HEAD}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{escape(description or title, quote=True)}"><title>{escape(title)} — A True Travel</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500&display=swap" rel="stylesheet"><link rel="stylesheet" href="{p}assets/css/style-v12.css{style_version}"><script src="{p}assets/js/navigation.js?v=20261215" defer></script>{extra_head}</head><body{' class="home-page"' if canonical_path == "index.html" else ""}><a class="skip-link" href="#main">본문으로 이동</a>{header(depth,current)}<main id="main">{body}</main><footer class="site-footer"><span>A True Travel</span><span>© 2026 Seo Seok-Jang. All photographs and texts reserved.</span></footer></body></html>'''
 
 def paras(items, lang):
-    return f'<div class="statement" lang="{lang}">' + ''.join(f'<p>{escape(x)}</p>' for x in items) + '</div>'
+    target = ' id="english" tabindex="-1"' if lang == 'en' else ''
+    return f'<div class="statement" lang="{lang}"{target}>' + ''.join(f'<p>{escape(x)}</p>' for x in items) + '</div>'
 
 def files_for(s):
     a = sorted((IMG / s['folder']).rglob(f"{s['prefix']}-*.jpg"), key=lambda f:int(f.stem.rsplit('-',1)[1]))
@@ -416,7 +458,7 @@ def series_schema(s, images):
 
 def gallery(s, next_s, output_root):
     a=files_for(s)
-    content=f'''<div class="series-heading"><a class="back-link" href="../works.html">Works</a><span class="eyebrow">{escape(s['category'])} · {len(a):02d} photographs</span><h1>{escape(s['ko'])}</h1><p class="english-title" lang="en">{escape(s['en'])}</p></div><div class="series-statement">{paras(s['intro_ko'],'ko')}{paras(s['intro_en'],'en')}</div><div class="sequence">'''
+    content=f'''<div class="series-heading"><a class="back-link" href="../works.html">Works</a><span class="eyebrow">{escape(s['category'])} · {len(a):02d} photographs</span><h1>{escape(s['ko'])}</h1><p class="english-title" lang="en">{escape(s['en'])}</p></div><div class="note-links">{EN_LINK}<a href="#photos">작품으로 이동 / <span lang="en">Photos</span></a></div><div class="series-statement">{paras(s['intro_ko'],'ko')}{paras(s['intro_en'],'en')}</div><div class="sequence" id="photos" tabindex="-1">'''
     if s['slug']=='royal-tombs':
         content += '<h2 class="sequence-chapter">I. 풍경의 형태 <span>Form of the Landscape</span></h2>'
     for i,f in enumerate(a,1):
@@ -436,12 +478,12 @@ def gallery(s, next_s, output_root):
 def work_row(s):
     a=files_for(s);cover=web_image_path(IMG / s['cover'], s)
     cover_style = ' style="height:auto;object-fit:contain"' if s['slug'] == 'unjusa-infrared' else ''
-    return f'''<article class="work-row"><a class="work-image" href="works/{s['slug']}.html"><img src="{cover}" alt="{escape(s['ko'])} 대표 작품" loading="lazy"{cover_style}></a><div class="work-copy"><span class="eyebrow">{escape(s['category'])} / {len(a):02d}</span><h3><a href="works/{s['slug']}.html">{escape(s['ko'])}</a></h3><p lang="en">{escape(s['en'])}</p><a class="view-link" href="works/{s['slug']}.html">작품 보기 <span aria-hidden="true">↗</span></a></div></article>'''
+    return f'''<article class="work-row"><a class="work-image" href="works/{s['slug']}.html"><img src="{cover}" alt="{escape(s['ko'])} 대표 작품" {responsive(s['cover'], s is SERIES[0])}{cover_style}></a><div class="work-copy"><span class="eyebrow">{escape(s['category'])} / {len(a):02d}</span><h3><a href="works/{s['slug']}.html">{escape(s['ko'])}</a></h3><p lang="en">{escape(s['en'])}</p><a class="view-link" href="works/{s['slug']}.html">작품 보기 <span aria-hidden="true">↗</span></a></div></article>'''
 
 def generate(output_root):
     (output_root/'works').mkdir(exist_ok=True)
     for i,s in enumerate(SERIES): gallery(s,SERIES[(i+1)%len(SERIES)],output_root)
-    home='''<section class="home-hero"><div class="home-copy"><span class="home-brand">A TRUE TRAVEL</span><span class="eyebrow home-byline">Photography by Seo Seok-Jang</span><h1>진정한 여행은 가장 먼 곳이 아니라,<br>가장 오래 머문 자리에서 시작된다.</h1><p class="home-subtitle" lang="en">A true journey begins not in the farthest place,<br>but where we have stayed the longest.</p><a class="view-link" href="works.html">Works <span aria-hidden="true">↗</span></a></div><figure class="home-image"><img src="assets/images/sea-in-me/sea-in-me-11.jpg" alt="파도가 바위에 스며드는 흑백 바다 풍경" width="2400" loading="eager"><figcaption>내 안의 바다 / The Sea in Me</figcaption></figure></section>'''
+    home=f'''<section class="home-hero"><div class="home-copy"><span class="home-brand">A TRUE TRAVEL</span><span class="eyebrow home-byline">Photography by Seo Seok-Jang</span><h1>진정한 여행은 가장 먼 곳이 아니라,<br>가장 오래 머문 자리에서 시작된다.</h1><p class="home-subtitle" lang="en">A true journey begins not in the farthest place,<br>but where we have stayed the longest.</p><a class="view-link" href="works.html">Works <span aria-hidden="true">↗</span></a></div><figure class="home-image"><img src="assets/images/sea-in-me/sea-in-me-11.jpg" alt="파도가 바위에 스며드는 흑백 바다 풍경" {responsive(HOME_COVER, True)}><figcaption>내 안의 바다 / The Sea in Me</figcaption></figure></section>'''
     (output_root/'index.html').write_text(page('서석장 사진 아카이브',home,description='사진작가 서석장의 작품 아카이브. 바다, 산사, 기도의 흔적, 한국의 문화유산.'),encoding='utf-8')
     works='''<div class="page-heading"><span class="eyebrow">Archive</span><h1>Works</h1><p>고요와 시간, 기억과 인간의 흔적을 바라보는 사진 프로젝트.</p></div><section class="works-list" aria-label="사진 프로젝트">'''+''.join(work_row(s) for s in SERIES if s['category'] == 'Works')+'''<div class="works-divider"><span>한국의 문화유산</span><span lang="en">Korean Cultural Heritage</span></div>'''+''.join(work_row(s) for s in SERIES if s['category'] == 'Korean Cultural Heritage')+'</section>'
     (output_root/'works.html').write_text(page('Works',works,current='Works',description='서석장의 사진 프로젝트 7개와 작품 101점.'),encoding='utf-8')
@@ -454,7 +496,8 @@ def generate(output_root):
             content=content.replace('<div class="text-page">','<div class="text-page exhibitions-page">',1)
         if name=='about':
             content=content.replace('<div class="text-page">','<div class="text-page about-page">',1)
-            content=content.replace('</h1>', '</h1><div class="about-intro"><figure class="author-portrait"><img src="assets/images/profile-sjseo.jpg" alt="사진작가 서석장 흑백 인물 사진" width="1855" height="2400" loading="eager"></figure>', 1)
+            content=content.replace('</h1>', f'</h1><div class="note-links">{EN_LINK}</div><div class="about-intro"><figure class="author-portrait"><img src="assets/images/profile-sjseo.jpg" alt="사진작가 서석장 흑백 인물 사진" {responsive("profile-sjseo.jpg", True)}></figure>', 1)
+            content=content.replace('class="bi-block en"', 'class="bi-block en" id="english" tabindex="-1"', 1)
             content=content.replace('<div class="bi-divider">','</div><div class="bi-divider">',1)
         (output_root/f'{name}.html').write_text(page(title,content,current=title),encoding='utf-8')
     contact='''<div class="text-page contact-page"><span class="eyebrow">Inquiries</span><h1 class="page-title">Contact</h1><p>전시, 소장, 출판 및 프로젝트 협업 문의는 이메일로 연락해 주세요.</p><p lang="en">For exhibition, collection, publishing, and project inquiries, please write by email.</p><a class="contact-email" href="mailto:sj.seo57@gmail.com">sj.seo57@gmail.com</a><p class="contact-note">서석장 · Seo Seok-Jang</p></div>'''

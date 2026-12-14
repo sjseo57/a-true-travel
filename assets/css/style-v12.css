@@ -153,3 +153,11 @@
 .home-page .home-copy h1{font-size:clamp(1.15rem,1.75vw,1.75rem);line-height:1.75;letter-spacing:-.045em;margin:1.8rem 0 1rem}
 .home-page .home-subtitle{font:italic clamp(.85rem,1.05vw,1rem)/1.75 Georgia,serif;letter-spacing:0;margin:0 0 2.2rem;color:var(--muted)}
 @media(max-width:400px){.home-page .home-copy h1{font-size:clamp(1rem,4.72vw,1.15rem)}}
+
+.site-header .works-toggle {min-width:36px;min-height:40px}
+@media(max-width:360px){.site-header nav{gap:4px;flex-wrap:wrap}}
+
+.note-links {display:flex;gap:1.25rem;flex-wrap:wrap;margin:1rem 0;font-size:.88rem}
+.note-links a {padding:.6rem 0;text-decoration:underline;text-underline-offset:.3em}
+.series-heading + .note-links {justify-content:center}
+#english,#photos {scroll-margin-top:5rem}
